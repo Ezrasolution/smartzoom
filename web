@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>SMARTZOOM — Automated Tracking System</title>
+
+<!-- ====== PURE VANILLA CSS ====== -->
+<style>
+:root{
+  --bg:#0b1224; --surface:#0f172a; --card:#111827; --muted:#94a3b8; --text:#e5e7eb;
+  --accent:#3b82f6; --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444; --chip:#1f2937;
+}
+*{box-sizing:border-box} html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto}
+.hidden{display:none}
+a{color:var(--accent);text-decoration:none}
+header{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid #1f2937}
+.header-wrap{display:flex;align-items:center;gap:12px;padding:12px 16px;max-width:1150px;margin:auto}
+.logo{width:32px;height:32px;border-radius:50%;background:#fff url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><circle cx="24" cy="24" r="23" fill="%23e5e7eb"/><path d="M24 6a18 18 0 1018 18A18 18 0 0024 6zm0 4a14 14 0 11-14 14A14 14 0 0124 10z" fill="%233b82f6"/><path d="M24 14l4 8h-8l4-8zm0 20a4 4 0 114-4 4 4 0 01-4 4z" fill="%231f2937"/></svg>') center/80% no-repeat}
+h1{margin:0;font-size:18px}
+.small{color:var(--muted);font-size:12px}
+.container{max-width:1150px;margin:16px auto;padding:0 16px}
+.grid{display:grid;gap:12px}
+@media(min-width:900px){.grid{grid-template-columns:280px 1fr}}
+.card{background:var(--card);border:1px solid #1f2937;border-radius:16px;padding:12px}
+.list-item{display:flex;gap:12px;align-items:center;padding:12px;border-bottom:1px solid #1f2937;cursor:pointer}
+.list-item:last-child{border-bottom:none}
+.list-icon{width:44px;height:44px;border-radius:12px;background:var(--chip);display:grid;place-items:center;font-size:22px}
+.list-title{font-weight:700} .list-sub{font-size:12px;color:var(--muted)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+button{background:#1f2937;color:var(--text);border:1px solid #2b3548;border-radius:10px;padding:8px 12px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.warn{background:var(--warn);border-color:var(--warn);color:#111}
+input,select,textarea{width:100%;background:#0b1326;color:var(--text);border:1px solid #1f2937;border-radius:10px;padding:10px}
+.table{width:100%;border-collapse:collapse}
+.table th,.table td{padding:8px;border-bottom:1px solid #1f2937;text-align:left;vertical-align:top}
+.badge{display:inline-flex;gap:6px;align-items:center;padding:4px 8px;border-radius:999px;background:#1f2937;font-size:12px}
+.badge.green{background:rgba(34,197,94,.15);color:#bbf7d0;border:1px solid #14532d}
+.badge.yellow{background:rgba(245,158,11,.15);color:#fde68a;border:1px solid #78350f}
+.badge.red{background:rgba(239,68,68,.15);color:#fecaca;border:1px solid #7f1d1d}
+.kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.kpi .card{padding:16px}
+footer{margin:24px 0;text-align:center;color:var(--muted)}
+img.avatar{width:44px;height:44px;border-radius:8px;object-fit:cover;border:1px solid #1f2937;background:#0b1224}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:16px}
+.modal .sheet{background:var(--surface);max-width:900px;width:100%;border-radius:16px;padding:16px;border:1px solid #1f2937;max-height:90vh;overflow:auto}
+.tag{padding:3px 8px;border-radius:999px;background:#0b1326;border:1px solid #1f2937;font-size:12px}
+.login-card{max-width:460px;margin:8vh auto;padding:18px;border-radius:16px;background:var(--card);border:1px solid #1f2937}
+.canvasbar{height:140px;border:1px solid #1f2937;border-radius:10px;background:#0b1326}
+</style>
+</head>
+<body>
+
+<!-- ===== LOGIN ===== -->
+<section id="loginView" class="login-card">
+  <h2 style="margin-top:0">Log Masuk SMARTZOOM</h2>
+  <label>Username</label><input id="loginUser" placeholder="admin atau guru" />
+  <label>Kata Laluan</label><input id="loginPass" type="password" placeholder="••••" />
+  <div class="row" style="margin-top:10px">
+    <button class="primary" data-action="login">Log Masuk</button>
+    <button data-action="demo">Masuk Demo (Admin)</button>
+    <span class="small">Demo: <b>admin/1234</b> atau <b>guru/1234</b></span>
+  </div>
+</section>
+
+<!-- ===== APP ===== -->
+<header id="appHeader" class="hidden">
+  <div class="header-wrap">
+    <div class="logo"></div>
+    <div>
+      <h1>Smartzoom — <span id="schoolNameTop">Sekolah Saya</span></h1>
+      <div class="small">Automated Tracking • Literasi & Numerasi • VARK • Hijri • PDF</div>
+    </div>
+    <div class="row" style="margin-left:auto">
+      <span class="tag" id="whoami">—</span>
+      <button data-action="openTerms">Terma</button>
+      <button class="primary" data-action="saveAll">SAVE</button>
+      <button class="warn" data-action="logout">Log Keluar</button>
+    </div>
+  </div>
+</header>
+
+<main id="appMain" class="container grid hidden">
+  <aside class="card" id="sideNav">
+    <div class="list-item" data-nav="dashboard"><div class="list-icon">🏠</div><div><div class="list-title">DASHBOARD</div><div class="list-sub">Ringkasan & Graf</div></div></div>
+    <div class="list-item adminOnly" data-nav="settings"><div class="list-icon">⚙️</div><div><div class="list-title">SETTING</div><div class="list-sub">Konfigurasi</div></div></div>
+    <div class="list-item" data-nav="students"><div class="list-icon">🧑‍🎓</div><div><div class="list-title">INFO PELAJAR</div><div class="list-sub">Bil: <span id="countStudents">0</span></div></div></div>
+    <div class="list-item" data-nav="assess"><div class="list-icon">🧪</div><div><div class="list-title">PENTAKSIRAN</div><div class="list-sub">Rekod markah</div></div></div>
+    <div class="list-item" data-nav="literasi"><div class="list-icon">📖</div><div><div class="list-title">LITERASI</div><div class="list-sub">TP1–TP6</div></div></div>
+    <div class="list-item" data-nav="numerasi"><div class="list-icon">➗</div><div><div class="list-title">NUMERASI</div><div class="list-sub">TP1–TP6</div></div></div>
+  </aside>
+
+<section id="pageWrap" class="grid" style="grid-template-columns:1fr">
+    <!-- Dashboard -->
+    <div id="page-dashboard" class="card">
+      <h2>Dashboard</h2>
+      <div class="kpi">
+        <div class="card"><h3>Bil. Murid</h3><div id="kpiStudents" style="font-size:28px;font-weight:700">0</div></div>
+        <div class="card"><h3>Hijau (≥80)</h3><div id="kpiGreen" style="font-size:28px;font-weight:700">0</div></div>
+        <div class="card"><h3>Merah (<40)</h3><div id="kpiRed" style="font-size:28px;font-weight:700">0</div></div>
+      </div>
+      <hr>
+      <canvas id="chartOverall" class="canvasbar" height="140"></canvas>
+      <div class="row" style="margin-top:12px">
+        <button class="primary" data-action="pdfAll">PDF Analisis Keseluruhan</button>
+      </div>
+    </div>
+
+<!-- Settings -->
+    <div id="page-settings" class="card hidden">
+      <h2>Settings (Admin)</h2>
+      <label>Nama Sekolah</label><input id="inpSchool" placeholder="Contoh: SK Contoh Bestari">
+      <div class="row">
+        <div style="flex:1;min-width:240px">
+          <label>Mod Data</label>
+          <select id="selDataMode"><option value="local">LocalStorage (offline)</option><option value="sheets">Google Sheets (Web App)</option></select>
+        </div>
+        <div style="flex:2;min-width:240px">
+          <label>Google Apps Script Web App URL</label><input id="inpWebApp" placeholder="https://script.google.com/macros/s/.../exec">
+        </div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="primary" data-action="applySettings">Simpan Setting</button>
+      </div>
+      <hr>
+      <h3>Pengguna & Peranan</h3>
+      <div class="row">
+        <input id="newUname" placeholder="username (unik)" style="max-width:200px">
+        <select id="newRole" style="max-width:160px"><option>Admin</option><option>Guru</option></select>
+        <input id="newPass" placeholder="password" style="max-width:200px">
+        <button data-action="addUser">Tambah</button>
+      </div>
+      <table class="table" id="tblUsers"><thead><tr><th>Username</th><th>Role</th><th>Kata Laluan</th><th></th></tr></thead><tbody></tbody></table>
+      <hr>
+      <h3>Import/Export Data</h3>
+      <div class="row">
+        <button data-action="exportJson">Export JSON</button>
+        <input type="file" id="fileImport" accept=".json">
+        <button data-action="resetDemo">Reset Data Demo</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <input type="file" id="fileCsv" accept=".csv">
+        <button data-action="csvTemplate">Muat Turun Templat CSV</button>
+        <span class="small">Kepala: <b>name,class,dob,photo</b></span>
+      </div>
+    </div>
+
+<!-- Students -->
+    <div id="page-students" class="card hidden">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <h2>Info Pelajar</h2>
+        <div class="row">
+          <input id="searchStudent" placeholder="Cari nama/kelas..." style="min-width:220px">
+          <button class="primary adminOnly" data-action="addStudent">Tambah Pelajar</button>
+        </div>
+      </div>
+      <table class="table" id="tblStudents">
+        <thead><tr><th>Foto</th><th>Nama</th><th>Kelas</th><th>Tarikh Lahir (Hijri)</th><th>VARK</th><th>Tindakan</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+<!-- Assessments -->
+    <div id="page-assess" class="card hidden">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <h2>Pentaksiran</h2>
+        <div class="row">
+          <select id="selStudent"></select>
+          <input id="inpSubject" placeholder="Subjek (BM/BI/—)">
+          <input id="inpScore" type="number" min="0" max="100" placeholder="Skor (%)">
+          <button class="primary" data-action="addScore">Tambah Skor</button>
+        </div>
+      </div>
+      <div class="card" style="margin:8px 0">
+        <b>Perekodan Pantas (Rubrik KPM)</b>
+        <div class="row">
+          <select id="selQuickType" style="max-width:180px"><option value="Literasi">Literasi</option><option value="Numerasi">Numerasi</option></select>
+          <select id="selQuickTP" style="max-width:160px"></select>
+          <button class="primary" data-action="quickAdd">Simpan TP → Skor</button>
+        </div>
+      </div>
+      <table class="table" id="tblAssess"><thead><tr><th>Nama</th><th>Subjek</th><th>Skor</th><th>Status</th><th>Tarikh</th><th>Tindakan</th></tr></thead><tbody></tbody></table>
+    </div>
+
+<!-- Literasi -->
+    <div id="page-literasi" class="card hidden">
+      <h2>Literasi</h2>
+      <table class="table" id="tblLiterasi"><thead><tr><th>Nama</th><th>TP</th><th>Skor</th><th>Status</th><th>Kemas Kini</th></tr></thead><tbody></tbody></table>
+    </div>
+
+<!-- Numerasi -->
+    <div id="page-numerasi" class="card hidden">
+      <h2>Numerasi</h2>
+      <table class="table" id="tblNumerasi"><thead><tr><th>Nama</th><th>TP</th><th>Skor</th><th>Status</th><th>Kemas Kini</th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+</main>
+
+<footer id="appFooter" class="hidden">
+  © <span id="yearNow"></span> Ezra Solution — Smartzoom dimiliki oleh Ezra Solution.
+</footer>
+
+<!-- ===== MODALS ===== -->
+<div class="modal" id="modalStudent" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <h3>Maklumat Pelajar</h3>
+    <div class="row">
+      <div style="flex:1;min-width:260px">
+        <label>Nama Penuh</label><input id="f_name">
+        <label>Kelas</label><input id="f_class">
+        <label>Tarikh Lahir</label><input id="f_dob" type="date">
+      </div>
+      <div style="flex:1;min-width:260px">
+        <label>URL Foto (pilihan)</label><input id="f_photo" placeholder="https://...">
+        <label>Upload Foto</label><input id="f_photo_file" type="file" accept="image/*">
+        <div class="row" style="align-items:center;margin-top:6px"><img id="f_preview" class="avatar" alt="preview"><span class="small">Auto-compress</span></div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label style="flex:1">Hijri (auto)</label><input id="f_hijri" disabled style="flex:2">
+      <label style="flex:1">VARK (auto)</label><input id="f_vark" disabled style="flex:2">
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="primary" data-action="saveStudent">SIMPAN</button>
+      <button data-action="closeStudent">TUTUP</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="modalTerms" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <h3>Terma Pengguna – SMARTZOOM (Ezra Solution)</h3>
+    <ol>
+      <li>Hak milik intelek & jenama milik Ezra Solution.</li>
+      <li>Data pelajar diurus sekolah/guru; patuh PDPA.</li>
+      <li>Sistem disediakan “as-is”.</li>
+      <li>Dilarang edar/jual semula kod tanpa izin bertulis.</li>
+      <li>Integrasi Google Sheets tertakluk kepada dasar Google.</li>
+    </ol>
+    <div class="row"><button class="primary" data-action="closeTerms">Saya Faham</button></div>
+  </div>
+</div>
+
+<!-- ===== PURE VANILLA JS (NO CDN) ===== -->
+<script>
+/* ---------- Utility ---------- */
+const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
+const uuid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
+function fmtDate(d){const t=new Date(d);return isNaN(t)?'-':t.toLocaleDateString('ms-MY',{day:'2-digit',month:'long',year:'numeric'});}
+function traffic(score){if(score>=80)return{k:'green',t:'Hijau'};if(score>=40)return{k:'yellow',t:'Kuning'};return{k:'red',t:'Merah'};}
+function badge(score){const x=traffic(score);return `<span class="badge ${x.k}"><span style="font-size:10px">●</span> ${x.t} (${score}%)</span>`;}
+const HIJRI_MONTHS=["Muharam","Safar","Rabiulawal","Rabiulakhir","Jamadilawal","Jamadilakhir","Rejab","Syaaban","Ramadan","Syawal","Zulkaedah","Zulhijjah"];
+function gregorianToHijri(dateISO){ if(!dateISO) return {str:"-"}; const d=new Date(dateISO); const day=d.getUTCDate(),m=d.getUTCMonth()+1,y=d.getUTCFullYear();
+  let jd=Math.floor((1461*(y+4800+Math.floor((m-14)/12)))/4)+Math.floor((367*(m-2-12*Math.floor((m-14)/12)))/12)-Math.floor((3*Math.floor((y+4900+Math.floor((m-14)/12))/100))/4)+day-32075;
+  const epoch=1948439.5; let days=jd-epoch; let hy=Math.floor((30*days+10646)/10631);
+  let hm=Math.min(12,Math.max(1,Math.ceil(((days-(29+354*(hy-1)+Math.floor((3+11*hy)/30))))/29.5)))); const hd=Math.max(1,Math.round(days-(29+354*(hy-1)+Math.floor((3+11*hy)/30))-(hm-1)*29.5));
+  return {str:`${hd} ${HIJRI_MONTHS[hm-1]} ${hy}H`};
+}
+function varkFromDOB(iso){ if(!iso) return {V:25,A:25,R:25,K:25,type:"Seimbang"};
+  const d=new Date(iso),start=new Date(Date.UTC(d.getUTCFullYear(),0,0)),doy=Math.floor((d-start)/86400000);
+  const pick=["V","A","R","K"][doy%4], base={V:20,A:20,R:20,K:20}; base[pick]=40; base[["R","K","A","V","R","K","A"][d.getUTCDay()]]+=10;
+  const tot=base.V+base.A+base.R+base.K,p=k=>Math.round(base[k]*100/tot), obj={V:p("V"),A:p("A"),R:p("R"),K:p("K")};
+  const top=Object.entries(obj).sort((a,b)=>b[1]-a[1])[0][0]; return {...obj,type:top};
+}
+function scaleImageToDataURL(file,max=120){return new Promise((res,rej)=>{const fr=new FileReader(); fr.onload=()=>{const img=new Image(); img.onload=()=>{const c=document.createElement('canvas'); const ctx=c.getContext('2d'); const r=Math.min(max/img.width,max/img.height,1); c.width=img.width*r; c.height=img.height*r; ctx.drawImage(img,0,0,c.width,c.height); res(c.toDataURL('image/jpeg',0.85)); }; img.onerror=rej; img.src=fr.result; }; fr.onerror=rej; fr.readAsDataURL(file); });}
+
+/* ---------- Config & Data ---------- */
+const CONFIG={SCHOOL_NAME:"Sekolah Saya",DATA_MODE:"local",SHEETS_WEBAPP_URL:"",STORAGE_KEY:"smartzoom_v5",USERS_KEY:"smartzoom_users_v5"};
+let state={students:[],assessments:[],meta:{updatedAt:null}};
+let users=[]; let currentUser=null;
+
+/* ---------- Rubrik ---------- */
+const RUBRIK={
+  Literasi:[{tp:"TP1",score:15,desc:"Asas huruf"},{tp:"TP2",score:35,desc:"Perkataan mudah"},{tp:"TP3",score:55,desc:"Frasa pendek"},{tp:"TP4",score:70,desc:"Ayat mudah"},{tp:"TP5",score:85,desc:"Petikan & inferens"},{tp:"TP6",score:95,desc:"Kefahaman tinggi"}],
+  Numerasi:[{tp:"TP1",score:15,desc:"Kenal nombor"},{tp:"TP2",score:35,desc:"Tambah/tolak mudah"},{tp:"TP3",score:55,desc:"Operasi asas"},{tp:"TP4",score:70,desc:"Masalah 1 langkah"},{tp:"TP5",score:85,desc:"2 langkah/pecahan"},{tp:"TP6",score:95,desc:"Pelbagai langkah"}]
+};
+
+/* ---------- Seed & Storage ---------- */
+function seedUsers(){return[{username:"admin",password:"1234",role:"Admin"},{username:"guru",password:"1234",role:"Guru"}];}
+function mkStudent(name,klass,dob,photo){ const h=gregorianToHijri(dob),v=varkFromDOB(dob); return {id:uuid(),name, class:klass, dob, photo, hijri:h.str, vark:{V:v.V,A:v.A,R:v.R,K:v.K}, varkType:v.type, createdAt:new Date().toISOString()}; }
+function seedDemo(){
+  state.students=[ mkStudent("Ali Bin Aman","4 Cerdas","2014-06-12",""), mkStudent("Siti Nur Huda","4 Cerdas","2014-11-02",""), mkStudent("Kumar A/L Bala","5 Bestari","2013-03-28","") ];
+  state.assessments=[]; ["Literasi","Numerasi"].forEach(sub=>{ state.students.forEach(s=>{ const r=RUBRIK[sub][3]; state.assessments.push({id:uuid(),sid:s.id,subject:sub,score:r.score,tp:r.tp,dateISO:new Date().toISOString()}); }); });
+  state.meta.updatedAt=new Date().toISOString();
+}
+function saveLocal(){localStorage.setItem(CONFIG.STORAGE_KEY,JSON.stringify(state));localStorage.setItem(CONFIG.USERS_KEY,JSON.stringify(users));}
+async function loadAll(){ users=JSON.parse(localStorage.getItem(CONFIG.USERS_KEY)||"null")||seedUsers(); const raw=localStorage.getItem(CONFIG.STORAGE_KEY); if(raw){state=JSON.parse(raw);} else {seedDemo(); saveLocal();} }
+
+/* ---------- Simple Bar Chart (vanilla canvas) ---------- */
+function drawBarChart(){
+  const cv=$("#chartOverall"); if(!cv) return; const ctx=cv.getContext("2d");
+  ctx.clearRect(0,0,cv.width,cv.height);
+  const scores=state.assessments.map(a=>a.score);
+  const g=scores.filter(v=>v>=80).length, y=scores.filter(v=>v>=40 && v<80).length, r=scores.filter(v=>v<40).length;
+  const data=[g,y,r], labels=["Hijau","Kuning","Merah"];
+  const colors=["#22c55e","#f59e0b","#ef4444"];
+  const W=cv.width, H=cv.height, pad=24, bw=60, gap=40, base=H-pad;
+  // axes
+  ctx.strokeStyle="#233"; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(pad,10); ctx.lineTo(pad,base); ctx.lineTo(W-10,base); ctx.stroke();
+  const maxVal=Math.max(1,Math.max(...data)); const scale=(base-20)/maxVal;
+  // bars
+  let x=pad+gap;
+  data.forEach((v,i)=>{
+    const h=v*scale; ctx.fillStyle=colors[i]; ctx.fillRect(x, base-h, bw, h);
+    ctx.fillStyle="#cbd5e1"; ctx.textAlign="center"; ctx.font="12px system-ui";
+    ctx.fillText(labels[i], x+bw/2, base+14); ctx.fillText(v, x+bw/2, base-h-6);
+    x+=bw+gap;
+  });
+}
+
+/* ---------- Renderers ---------- */
+function setSchoolNameUI(){ $("#schoolNameTop").textContent=CONFIG.SCHOOL_NAME; const i=$("#inpSchool"); if(i) i.value=CONFIG.SCHOOL_NAME; }
+function refreshSelectStudent(){ const sel=$("#selStudent"); if(!sel) return; sel.innerHTML=`<option value="">— Pilih Pelajar —</option>` + state.students.map(s=>`<option value="${s.id}">${s.name} (${s.class||''})</option>`).join(""); }
+function latestTP(domain,sid){ const list=state.assessments.filter(a=>a.sid===sid && a.subject.toLowerCase()===domain.toLowerCase()); if(!list.length) return {tp:"-",score:0,date:"-"}; const a=list.sort((x,y)=>new Date(y.dateISO)-new Date(x.dateISO))[0]; return {tp:a.tp||"-",score:a.score,date:fmtDate(a.dateISO)}; }
+function renderAssess(){
+  const tb=$("#tblAssess tbody"); if(!tb) return; tb.innerHTML="";
+  state.assessments.slice().reverse().forEach(a=>{
+    const s=state.students.find(x=>x.id===a.sid)||{};
+    const tr=document.createElement("tr");
+    tr.innerHTML=`<td>${s.name||'-'}</td><td>${a.subject}${a.tp?` (${a.tp})`:''}</td><td>${a.score}%</td><td>${badge(a.score)}</td><td>${fmtDate(a.dateISO)}</td>
+      <td><button data-action="delAssess" data-id="${a.id}">Padam</button></td>`;
+    tb.appendChild(tr);
+  });
+  const last={}; state.assessments.forEach(a=>{ if(!last[a.sid] || new Date(a.dateISO)>new Date(last[a.sid].dateISO)) last[a.sid]=a; });
+  const vals=Object.values(last).map(a=>a.score);
+  $("#kpiGreen").textContent=vals.filter(v=>v>=80).length;
+  $("#kpiRed").textContent=vals.filter(v=>v<40).length;
+}
+function renderLiterasi(){ const tb=$("#tblLiterasi tbody"); if(!tb) return; tb.innerHTML=""; state.students.forEach(s=>{const lt=latestTP("Literasi",s.id); const tr=document.createElement("tr"); tr.innerHTML=`<td>${s.name}</td><td>${lt.tp}</td><td>${lt.score}%</td><td>${badge(lt.score)}</td><td>${lt.date}</td>`; tb.appendChild(tr);}); }
+function renderNumerasi(){ const tb=$("#tblNumerasi tbody"); if(!tb) return; tb.innerHTML=""; state.students.forEach(s=>{const lt=latestTP("Numerasi",s.id); const tr=document.createElement("tr"); tr.innerHTML=`<td>${s.name}</td><td>${lt.tp}</td><td>${lt.score}%</td><td>${badge(lt.score)}</td><td>${lt.date}</td>`; tb.appendChild(tr);}); }
+function renderUsers(){ const tb=$("#tblUsers tbody"); if(!tb) return; tb.innerHTML=""; users.forEach((u,i)=>{ const tr=document.createElement("tr"); tr.innerHTML=`<td>${u.username}</td><td>${u.role}</td><td>${u.password}</td><td><button data-action="delUser" data-i="${i}">Padam</button></td>`; tb.appendChild(tr); }); }
+function renderStudents(){
+  const q=($("#searchStudent")?.value||"").toLowerCase(), tb=$("#tblStudents tbody"); if(!tb) return; tb.innerHTML="";
+  state.students.filter(s=>s.name.toLowerCase().includes(q)||(s.class||"").toLowerCase().includes(q)).forEach(s=>{
+    const tr=document.createElement("tr");
+    tr.innerHTML=`<td><img class="avatar" src="${s.photo||''}" alt="Foto"></td>
+      <td><div style="font-weight:700">${s.name}</div><div class="small">ID: ${s.id.slice(0,6)}</div></td>
+      <td>${s.class||''}</td>
+      <td>${fmtDate(s.dob)}<div class="small">${s.hijri||''}</div></td>
+      <td><span class="badge">${s.varkType}</span><div class="small">V${s.vark.V}% A${s.vark.A}% R${s.vark.R}% K${s.vark.K}%</div></td>
+      <td class="row">
+        <button data-action="editStudent" data-id="${s.id}">Edit</button>
+        <button class="primary" data-action="pdfInd" data-id="${s.id}">PDF</button>
+        <button class="adminOnly" style="background:#3a0d10;border-color:#3a0d10" data-action="delStudent" data-id="${s.id}">Padam</button>
+      </td>`;
+    tb.appendChild(tr);
+  });
+  $("#countStudents").textContent=state.students.length;
+  $("#kpiStudents").textContent=state.students.length;
+  refreshSelectStudent(); renderAssess(); renderLiterasi(); renderNumerasi(); drawBarChart(); enforceRoleUI();
+}
+
+/* ---------- Role ---------- */
+function enforceRoleUI(){ const isAdmin = currentUser?.role==="Admin"; $$(".adminOnly").forEach(el=>el.classList.toggle("hidden",!isAdmin)); }
+
+/* ---------- PDF via Print ---------- */
+function openPrintWindow(title, html){
+  const w=window.open("", "_blank", "noopener,width=900,height=700");
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title}</title>
+    <style>
+      body{font:14px/1.5 system-ui; padding:24px; color:#111}
+      h1,h2{margin:0 0 8px 0}
+      .muted{color:#555}
+      table{width:100%;border-collapse:collapse;margin-top:10px}
+      th,td{border:1px solid #ccc;padding:6px;text-align:left;vertical-align:top}
+      .badge{display:inline-block;padding:2px 6px;border-radius:999px;border:1px solid #999;font-size:12px}
+    </style></head><body>${html}
+    <script>setTimeout(()=>window.print(),200);<\/script></body></html>`);
+  w.document.close();
+}
+
+/* ---------- App Lifecycle ---------- */
+function showAppUI(show){ $("#loginView").classList.toggle("hidden",show); $("#appHeader").classList.toggle("hidden",!show); $("#appMain").classList.toggle("hidden",!show); $("#appFooter").classList.toggle("hidden",!show); }
+function showPage(name){ $$("#pageWrap > *").forEach(el=>el.classList.add("hidden")); $("#page-"+name).classList.remove("hidden"); if(name==='students') $("#searchStudent").focus(); }
+
+/* ---------- INIT ---------- */
+window.addEventListener("load", async ()=>{
+  $("#yearNow").textContent=new Date().getFullYear();
+  await loadAll(); setSchoolNameUI(); renderStudents(); renderUsers(); showPage('dashboard');
+  const cu=localStorage.getItem("smartzoom_currentUser_v5"); if(cu){ currentUser=JSON.parse(cu); $("#whoami").textContent=`${currentUser.username} (${currentUser.role})`; showAppUI(true); enforceRoleUI(); }
+  // init TP select
+  $("#selQuickTP").innerHTML = RUBRIK["Literasi"].map(r=>`<option value="${r.tp}">${r.tp} — ${r.desc}</option>`).join("");
+});
+
+/* ---------- Global Delegation ---------- */
+document.addEventListener("click", async (e)=>{
+  const nav = e.target.closest("[data-nav]");
+  if(nav){ showPage(nav.dataset.nav); return; }
+
+const btn = e.target.closest("button,[data-action]");
+  if(!btn) return;
+  const act = btn.dataset.action;
+
+try{
+    /* Login / Logout */
+    if(act==="login"){
+      const u=$("#loginUser").value.trim(), p=$("#loginPass").value.trim();
+      const found=(JSON.parse(localStorage.getItem(CONFIG.USERS_KEY)||"null")||seedUsers()).find(x=>x.username===u && x.password===p);
+      if(!found) return alert("Kredensial tidak sah.");
+      currentUser={username:found.username,role:found.role}; localStorage.setItem("smartzoom_currentUser_v5", JSON.stringify(currentUser));
+      $("#whoami").textContent=`${currentUser.username} (${currentUser.role})`; showAppUI(true); enforceRoleUI();
+      return;
+    }
+    if(act==="demo"){
+      currentUser={username:"admin",role:"Admin"}; localStorage.setItem("smartzoom_currentUser_v5", JSON.stringify(currentUser));
+      $("#whoami").textContent="admin (Admin)"; showAppUI(true); enforceRoleUI(); return;
+    }
+    if(act==="logout"){ localStorage.removeItem("smartzoom_currentUser_v5"); location.reload(); return; }
+
+/* Terms */
+    if(act==="openTerms"){ $("#modalTerms").style.display='flex'; return; }
+    if(act==="closeTerms"){ $("#modalTerms").style.display='none'; return; }
+
+/* Settings */
+    if(act==="applySettings"){
+      CONFIG.SCHOOL_NAME=$("#inpSchool").value.trim()||"Sekolah Saya";
+      CONFIG.DATA_MODE=$("#selDataMode").value;
+      CONFIG.SHEETS_WEBAPP_URL=$("#inpWebApp").value.trim();
+      setSchoolNameUI(); saveLocal(); alert("Setting dikemas kini."); return;
+    }
+    if(act==="addUser"){
+      const u=$("#newUname").value.trim(), p=$("#newPass").value.trim(), r=$("#newRole").value;
+      if(!u||!p) return alert("Username & password diperlukan.");
+      if(users.length===0) users = JSON.parse(localStorage.getItem(CONFIG.USERS_KEY)||"null")||seedUsers();
+      if(users.some(x=>x.username===u)) return alert("Username sudah wujud.");
+      users.push({username:u,password:p,role:r}); saveLocal(); renderUsers(); alert("Pengguna ditambah."); return;
+    }
+    if(act==="delUser"){
+      const i=Number(btn.dataset.i); users.splice(i,1); saveLocal(); renderUsers(); return;
+    }
+    if(act==="exportJson"){
+      const blob=new Blob([JSON.stringify({CONFIG,state,users},null,2)],{type:"application/json"}); const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="smartzoom_backup.json"; a.click(); return;
+    }
+    if(act==="resetDemo"){ if(confirm("Reset data demo?")){ seedDemo(); saveLocal(); renderStudents(); alert("Data demo diset semula."); } return; }
+    if(act==="csvTemplate"){
+      const sample="name,class,dob,photo\nAli Bin Aman,4 Cerdas,2014-06-12,\nSiti Nur Huda,4 Cerdas,2014-11-02,\n";
+      const blob=new Blob([sample],{type:"text/csv"}); const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="smartzoom_template.csv"; a.click(); return;
+    }
+
+/* General SAVE (local / sheets) */
+    if(act==="saveAll"){
+      state.meta.updatedAt=new Date().toISOString();
+      if(CONFIG.DATA_MODE==='sheets' && CONFIG.SHEETS_WEBAPP_URL){
+        try{
+          const payload={students:[["json"]].concat(state.students.map(s=>[JSON.stringify(s)])),assess:[["json"]].concat(state.assessments.map(a=>[JSON.stringify(a)]))};
+          const body=new URLSearchParams({action:'save',payload:JSON.stringify(payload)});
+          await fetch(CONFIG.SHEETS_WEBAPP_URL,{method:'POST',body}).then(r=>r.json());
+          alert("Data dihantar ke Google Sheets.");
+        }catch(err){ saveLocal(); alert("Gagal sync ke Sheets. Disimpan tempatan."); }
+      } else { saveLocal(); alert("Data disimpan ke peranti."); }
+      return;
+    }
+
+/* Students */
+    if(act==="addStudent"){ openStudentModal(null); return; }
+    if(act==="editStudent"){ const id=btn.dataset.id; const s=state.students.find(x=>x.id===id); openStudentModal(s); return; }
+    if(act==="delStudent"){ const id=btn.dataset.id; if(confirm("Padam pelajar ini?")){ state.students=state.students.filter(s=>s.id!==id); state.assessments=state.assessments.filter(a=>a.sid!==id); saveLocal(); renderStudents(); } return; }
+    if(act==="pdfInd"){ const id=btn.dataset.id; const s=state.students.find(x=>x.id===id); if(!s) return;
+      const L=latestTP("Literasi",s.id), N=latestTP("Numerasi",s.id);
+      const html=`<h1>Analisis Individu – ${CONFIG.SCHOOL_NAME}</h1>
+        <p><b>Nama:</b> ${s.name}<br><b>Kelas:</b> ${s.class||'-'}<br><b>Tarikh Lahir:</b> ${fmtDate(s.dob)} (${s.hijri})<br>
+        <b>VARK:</b> ${s.varkType} (V${s.vark.V}% A${s.vark.A}% R${s.vark.R}% K${s.vark.K}%)</p>
+        <table><thead><tr><th>Domain</th><th>TP</th><th>Skor</th><th>Status</th><th>Kemas Kini</th></tr></thead>
+        <tbody><tr><td>Literasi</td><td>${L.tp}</td><td>${L.score}%</td><td>${traffic(L.score).t}</td><td>${L.date}</td></tr>
+               <tr><td>Numerasi</td><td>${N.tp}</td><td>${N.score}%</td><td>${traffic(N.score).t}</td><td>${N.date}</td></tr></tbody></table>
+        <h2>Analisis & Cadangan</h2>
+        <ul>
+          <li>Literasi: ${L.score>=80?"Kukuh — tambah cabaran.":L.score>=40?"Sederhana — latihan berstruktur.":"Perlu intervensi harian & pemantauan."}</li>
+          <li>Numerasi: ${N.score>=80?"Kukuh — tambah cabaran.":N.score>=40?"Sederhana — latihan berstruktur.":"Perlu intervensi harian & pemantauan."}</li>
+          <li>Tip VARK (${s.varkType}): ${ {V:"Nota visual & peta minda.",A:"Bacaan lantang/audio.",R:"Ulang tulis/kad imbas.",K:"Aktiviti hands-on."}[s.varkType] || "Gabung semua gaya." }</li>
+        </ul>
+        <h2>Rekod Skor</h2>
+        <table><thead><tr><th>Subjek</th><th>Skor</th><th>Status</th><th>Tarikh</th></tr></thead>
+          <tbody>${
+            state.assessments.filter(a=>a.sid===id).sort((a,b)=>new Date(b.dateISO)-new Date(a.dateISO))
+            .map(a=>`<tr><td>${a.subject}${a.tp?` (${a.tp})`:""}</td><td>${a.score}%</td><td>${traffic(a.score).t}</td><td>${fmtDate(a.dateISO)}</td></tr>`).join("") || `<tr><td colspan="4">—</td></tr>`
+          }</tbody></table>
+        <p class="muted">© ${new Date().getFullYear()} Ezra Solution • SMARTZOOM</p>`;
+      openPrintWindow(`Smartzoom_Individu_${s.name}`, html); return;
+    }
+
+/* Student Modal actions */
+    if(act==="closeStudent"){ $("#modalStudent").style.display='none'; return; }
+    if(act==="saveStudent"){
+      const id= $("#modalStudent [data-id]") ? $("#modalStudent [data-id]").dataset.id : $("#btnSaveStudent")?.dataset?.id;
+      const existingId = $("#btnSaveStudent")?.dataset?.id || "";
+      const sid = existingId || "";
+      const _id = sid || uuid();
+      const photo = $("#f_preview").dataset.dataurl || $("#f_photo").value.trim();
+      const item = { id:_id, name:$("#f_name").value.trim(), class:$("#f_class").value.trim(), dob:$("#f_dob").value, photo };
+      const h=gregorianToHijri(item.dob), v=varkFromDOB(item.dob); item.hijri=h.str; item.vark={V:v.V,A:v.A,R:v.R,K:v.K}; item.varkType=v.type;
+      const i=state.students.findIndex(s=>s.id===_id); if(i>=0) state.students[i]={...state.students[i],...item}; else state.students.push({...item,createdAt:new Date().toISOString()});
+      $("#f_preview").removeAttribute("data-dataurl"); $("#modalStudent").style.display='none'; saveLocal(); renderStudents(); return;
+    }
+
+/* Inputs inside modal that need listeners (delegated for robustness) */
+  }catch(err){ alert("Ralat: "+err.message); console.error(err); }
+});
+
+/* Non-click delegated inputs */
+document.addEventListener("input",(e)=>{
+  if(e.target.id==="searchStudent"){ renderStudents(); }
+  if(e.target.id==="selQuickType"){ const kind=e.target.value; $("#selQuickTP").innerHTML=RUBRIK[kind].map(r=>`<option value="${r.tp}">${r.tp} — ${r.desc}</option>`).join(""); }
+  if(e.target.id==="f_dob"){ const dob=$("#f_dob").value; const h=gregorianToHijri(dob), v=varkFromDOB(dob); $("#f_hijri").value=h.str; $("#f_vark").value=`${v.type} (V${v.V}% A${v.A}% R${v.R}% K${v.K}%)`; }
+});
+$("#f_photo_file").addEventListener("change", async e=>{const f=e.target.files?.[0]; if(!f) return; const url=await scaleImageToDataURL(f,120); $("#f_preview").src=url; $("#f_photo").value=""; $("#f_preview").dataset.dataurl=url;});
+
+/* Pentaksiran buttons (delegated) */
+document.addEventListener("click",(e)=>{
+  const btn=e.target.closest("[data-action]");
+  if(!btn) return;
+  const act=btn.dataset.action;
+
+if(act==="addScore"){
+    const sid=$("#selStudent").value; if(!sid) return alert("Pilih pelajar.");
+    const subj=$("#inpSubject").value.trim()||"Subjek"; let score=Number($("#inpScore").value||0); if(score<0||score>100) return alert("Skor 0–100");
+    state.assessments.push({id:uuid(),sid,subject:subj,score,dateISO:new Date().toISOString()}); $("#inpScore").value=""; saveLocal(); renderAssess(); renderLiterasi(); renderNumerasi(); drawBarChart();
+  }
+  if(act==="quickAdd"){
+    const sid=$("#selStudent").value; if(!sid) return alert("Pilih pelajar."); const k=$("#selQuickType").value; const tp=$("#selQuickTP").value;
+    const row=RUBRIK[k].find(x=>x.tp===tp); if(!row) return; state.assessments.push({id:uuid(),sid,subject:k,score:row.score,tp:row.tp,dateISO:new Date().toISOString()});
+    saveLocal(); renderAssess(); renderLiterasi(); renderNumerasi(); drawBarChart();
+  }
+  if(act==="delAssess"){
+    const id=btn.dataset.id; if(confirm("Padam rekod skor ini?")){ state.assessments=state.assessments.filter(a=>a.id!==id); saveLocal(); renderAssess(); renderLiterasi(); renderNumerasi(); drawBarChart(); }
+  }
+  if(act==="pdfAll"){
+    const rows=state.students.map(s=>{ const rec=state.assessments.filter(a=>a.sid===s.id); const avg=rec.length?Math.round(rec.reduce((p,c)=>p+c.score,0)/rec.length):0; return `<tr><td>${s.name}</td><td>${s.class||''}</td><td>${avg}%</td><td>${traffic(avg).t}</td><td>${s.varkType}</td></tr>`; }).join("");
+    openPrintWindow(`Smartzoom_Keseluruhan`,
+      `<h1>Analisis Keseluruhan – ${CONFIG.SCHOOL_NAME}</h1>
+       <table><thead><tr><th>Nama</th><th>Kelas</th><th>Purata</th><th>Status</th><th>VARK</th></tr></thead><tbody>${rows||'<tr><td colspan="5">—</td></tr>'}</tbody></table>
+       <p class="muted">© ${new Date().getFullYear()} Ezra Solution • SMARTZOOM</p>`);
+  }
+});
+
+/* Student modal open/close helpers exposed for delegation */
+function openStudentModal(data){
+  $("#modalStudent").style.display='flex';
+  $("#f_name").value=data?.name||""; $("#f_class").value=data?.class||""; $("#f_dob").value=data?.dob||"";
+  $("#f_photo").value=(data?.photo||"").startsWith("http")?data.photo:""; $("#f_preview").src=data?.photo||""; if($("#f_preview").dataset) delete $("#f_preview").dataset.dataurl;
+  $("#f_hijri").value=data?.hijri||""; $("#f_vark").value=data?`${data.varkType} (V${data.vark.V}% A${data.vark.A}% R${data.vark.R}% K${data.vark.K}%)`:"";
+  // store id on the save button to distinguish edit vs new
+  document.querySelector("[data-action='saveStudent']").dataset.id = data?.id || "";
+}
+
+/* ---------- Enforce Role on load ---------- */
+function enforceRoleUI(){ const isAdmin=currentUser?.role==="Admin"; $$(".adminOnly").forEach(el=>el.classList.toggle("hidden",!isAdmin)); }
+
+/* ---------- Extra: file inputs ---------- */
+$("#fileImport").addEventListener("change", async e=>{ const f=e.target.files?.[0]; if(!f) return; const obj=JSON.parse(await f.text()); if(obj.state){ state=obj.state; if(obj.CONFIG) Object.assign(CONFIG,obj.CONFIG); if(obj.users) users=obj.users; saveLocal(); setSchoolNameUI(); renderStudents(); renderUsers(); alert("Import berjaya."); }});
+$("#fileCsv").addEventListener("change", async e=>{ const f=e.target.files?.[0]; if(!f) return; const text=await f.text(); const lines=text.trim().split(/\r?\n/); const head=lines.shift().split(",").map(x=>x.trim().toLowerCase()); const iN=head.indexOf("name"), iC=head.indexOf("class"), iD=head.indexOf("dob"), iP=head.indexOf("photo"); if(iN<0||iC<0) return alert("Kepala mesti ada name,class (dob,photo opsyenal)."); lines.forEach(l=>{ if(!l.trim()) return; const c=l.split(","); const name=(c[iN]||"").trim(); if(!name) return; const klass=(c[iC]||"").trim(); const dob=(c[iD]||"").trim(); const photo=(c[iP]||"").trim(); state.students.push(mkStudent(name,klass,dob,photo)); }); saveLocal(); renderStudents(); alert("Import CSV selesai."); });
+
+/* ---------- Safety: global error to avoid silent failure ---------- */
+window.addEventListener("error", (ev)=>{ console.error("Script error:", ev.message, ev.error); });
+
+/* ---------- After init: small tick to ensure first render ---------- */
+setTimeout(()=>{ renderStudents(); }, 0);
+</script>
+</body>
+</html>
